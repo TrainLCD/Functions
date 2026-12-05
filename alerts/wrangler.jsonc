@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "trainlcd-worker-alerts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["4,19,34,49 * * * *"] },
+  "vars": {
+    "ACCOUNT_ID": "38d776d9385fbdbad95832d383b63e7b",
+    "MIN_ERRORS": "5",
+    "ERROR_MULTIPLIER": "2"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "AlertLedger" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AlertLedger"] }]
+}

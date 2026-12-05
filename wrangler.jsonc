@@ -6,6 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // --- 既定（dev）。`wrangler deploy` / `wrangler dev` はこの設定を使う ---
+  "tail_consumers": [{ "service": "trainlcd-worker-alerts" }],
   "observability": { "enabled": true },
 
   "triggers": {
@@ -99,6 +100,7 @@
   "env": {
     "production": {
       "name": "trainlcd-worker",
+      "tail_consumers": [{ "service": "trainlcd-worker-alerts" }],
       "observability": { "enabled": true },
       "triggers": { "crons": ["0 * * * *"] },
       "ai": { "binding": "AI" },
