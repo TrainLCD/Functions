@@ -22,7 +22,7 @@ test('workerd posts each alert once and rejects redirects and HTTP failures', as
           const status = Number(new URL(request.url).pathname.slice(1));
           const event = {outcome:'exceededMemory',scriptName:'TEST',eventTimestamp:status};
           const alert = {kind:'worker_error_increase',worker:'TEST',windowEnd:new Date(Date.now()+status).toISOString(),errors:5,previousErrors:0,requests:20,test:true};
-          const results = await Promise.allSettled([memory([event],env),deliver([alert],env)]);
+          const results = await Promise.allSettled([memory([event],env),deliver([alert],env),deliver([alert],env)]);
           await deliver([alert],env); // The existing claim also suppresses retries after failure.
           return Response.json(results.map(r => r.status));
         }};
@@ -54,7 +54,9 @@ test('workerd posts each alert once and rejects redirects and HTTP failures', as
       calls.length = 0;
       const result = await runtime.dispatchFetch(`http://test.invalid/${code}`);
       const expected = code === 204 ? 'fulfilled' : 'rejected';
-      assert.deepEqual(await result.json(), [expected, expected]);
+      const [memoryResult, ...deliveries] = await result.json();
+      assert.equal(memoryResult, expected);
+      assert.deepEqual(deliveries.sort(), [expected, 'fulfilled'].sort());
       assert.deepEqual(calls.map((c) => c.host).sort(), [
         'errors.invalid',
         'memory.invalid',
