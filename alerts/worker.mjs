@@ -110,13 +110,19 @@ export class AlertLedger {
 
 export async function deliver(alerts, env) {
   const ledger = env.LEDGER.get(env.LEDGER.idFromName('worker-windows'));
+  let failed = false;
   for (const alert of alerts) {
-    const response = await ledger.fetch('https://ledger.internal/', {
-      method: 'POST',
-      body: JSON.stringify(alert),
-    });
-    if (!response.ok) throw new Error('Error notification failed');
+    try {
+      const response = await ledger.fetch('https://ledger.internal/', {
+        method: 'POST',
+        body: JSON.stringify(alert),
+      });
+      if (!response.ok) failed = true;
+    } catch {
+      failed = true;
+    }
   }
+  if (failed) throw new Error('Error notification failed');
 }
 
 export default {

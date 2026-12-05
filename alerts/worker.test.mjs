@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import handler, { AlertLedger, increases } from './worker.mjs';
+import handler, { deliver, increases } from './worker.mjs';
 
 const env = {
   MIN_ERRORS: '5',
@@ -61,51 +60,49 @@ test('consecutive observed windows, boundary thresholds, missing rows and nulls'
     );
   assert.deepEqual(increases([], [row(5)], end, env), []);
 });
-test('duplicate scheduled deliveries post once through the ledger', async (t) => {
-  const db = new DatabaseSync(':memory:');
-  const ledger = new AlertLedger(
-    {
-      storage: {
-        sql: {
-          exec(sql, ...args) {
-            return { rowsWritten: db.prepare(sql).run(...args).changes };
-          },
-        },
-      },
-    },
-    env
-  );
-  let calls = 0;
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    if (url === env.ORCA_ERROR_WEBHOOK_URL) {
-      calls++;
-      assert.deepEqual(
-        JSON.parse(init.body),
-        increases([row(0)], [row(5)], end, env)[0]
-      );
-      return new Response(null, { status: 204 });
-    }
-    return Response.json({
+test('scheduled sends observed increases to the ledger', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
       data: {
         viewer: { accounts: [{ previous: [row(0)], current: [row(5)] }] },
       },
-    });
-  });
+    })
+  );
+  const alerts = [];
   const bindings = {
     ...env,
     LEDGER: {
-      idFromName: (x) => x,
+      idFromName: (name) => name,
       get: () => ({
-        fetch: (url, init) => ledger.fetch(new Request(url, init)),
+        fetch: async (_url, init) => {
+          alerts.push(JSON.parse(init.body));
+          return new Response(null, { status: 204 });
+        },
       }),
     },
   };
-  t.mock.method(Date, 'now', () => end);
-  await Promise.all(
-    [1, 2].map(() =>
-      handler.scheduled({ scheduledTime: end + 240000 }, bindings)
-    )
+  await handler.scheduled({ scheduledTime: end + 240000 }, bindings);
+  assert.deepEqual(alerts, increases([row(0)], [row(5)], end, env));
+});
+
+test('delivery attempts every worker before reporting failures', async () => {
+  const attempts = [];
+  const ledger = {
+    fetch: async (_url, init) => {
+      const { worker } = JSON.parse(init.body);
+      attempts.push(worker);
+      if (worker === 'A') throw new Error('Unavailable');
+      return new Response(null, { status: worker === 'B' ? 503 : 204 });
+    },
+  };
+  await assert.rejects(
+    deliver(
+      ['A', 'B', 'C'].map((worker) => ({ worker })),
+      {
+        LEDGER: { get: () => ledger, idFromName: (name) => name },
+      }
+    ),
+    /Error notification failed/
   );
-  assert.equal(calls, 1);
-  db.close();
+  assert.deepEqual(attempts, ['A', 'B', 'C']);
 });

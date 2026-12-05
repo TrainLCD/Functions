@@ -23,6 +23,7 @@ test('workerd posts each alert once and rejects redirects and HTTP failures', as
           const event = {outcome:'exceededMemory',scriptName:'TEST',eventTimestamp:status};
           const alert = {kind:'worker_error_increase',worker:'TEST',windowEnd:new Date(Date.now()+status).toISOString(),errors:5,previousErrors:0,requests:20,test:true};
           const results = await Promise.allSettled([memory([event],env),deliver([alert],env)]);
+          await deliver([alert],env); // The existing claim also suppresses retries after failure.
           return Response.json(results.map(r => r.status));
         }};
       `,
