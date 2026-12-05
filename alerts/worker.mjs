@@ -19,6 +19,29 @@ async function post(kind, url, payload) {
   }
 }
 
+// Tail scopes logs to one invocation, even when a batch mixes simultaneous requests.
+function stationInvocation(event) {
+  if (!['stationapi', 'stationapi-stg'].includes(event.scriptName)) return {};
+  let invocationId;
+  for (const log of Array.isArray(event.logs) ? event.logs : []) {
+    const args = log?.message;
+    if (
+      !Array.isArray(args) ||
+      args.length !== 1 ||
+      typeof args[0] !== 'string'
+    )
+      continue;
+    const match =
+      /^stationapi\.start ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(
+        args[0]
+      );
+    if (!match) continue;
+    if (invocationId && invocationId !== match[1]) return {};
+    invocationId = match[1];
+  }
+  return invocationId ? { InvocationId: invocationId } : {};
+}
+
 export async function memory(events, env) {
   const results = await Promise.allSettled(
     events
@@ -28,6 +51,7 @@ export async function memory(events, env) {
           Outcome: event.outcome,
           ScriptName: event.scriptName,
           EventTimestampMs: event.eventTimestamp,
+          ...stationInvocation(event),
         })
       )
   );
