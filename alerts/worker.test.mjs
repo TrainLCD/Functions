@@ -106,3 +106,48 @@ test('delivery attempts every worker before reporting failures', async () => {
   );
   assert.deepEqual(attempts, ['A', 'B', 'C']);
 });
+
+test('same-time OOMs use only their own unambiguous start record', async (t) => {
+  const ids = [
+    '11111111-1111-4111-8111-111111111111',
+    '22222222-2222-4222-8222-222222222222',
+  ];
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    calls.push(JSON.parse(init.body));
+    return new Response(null, { status: 204 });
+  });
+  const log = (id) => ({ message: [`stationapi.start ${id}`] });
+  const base = {
+    outcome: 'exceededMemory',
+    scriptName: 'stationapi',
+    eventTimestamp: end,
+  };
+  let sent;
+  handler.tail(
+    [
+      { ...base, logs: [log(ids[0])] },
+      { ...base, logs: [log(ids[1])] },
+      base,
+      { ...base, logs: ids.map(log) },
+      { ...base, logs: [log('private')] },
+      { ...base, scriptName: 'other', logs: [log(ids[0])] },
+    ],
+    env,
+    {
+      waitUntil(p) {
+        sent = p;
+      },
+    }
+  );
+  await sent;
+  assert.deepEqual(
+    calls.map((p) => p.InvocationId),
+    [...ids, undefined, undefined, undefined, undefined]
+  );
+  assert.ok(
+    calls.every(
+      (p) => p.Outcome === 'exceededMemory' && p.EventTimestampMs === end
+    )
+  );
+});
