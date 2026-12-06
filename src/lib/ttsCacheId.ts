@@ -1,5 +1,6 @@
 import type { TtsLanguage } from '../utils/ttsVoice';
 import { sha256Hex } from './crypto';
+import { MODEL } from './elevenlabs/tts';
 
 const HASH_VERSION = 23;
 // JSON.stringify の第2引数に配列を渡すと「その名前のキーだけ」を全階層で
@@ -19,7 +20,14 @@ export const computeId = async (payload: {
 }): Promise<string> => {
   // 冒頭の車掌タグ混入を検査していない旧音声を再利用しない。
   const version = payload.textJa ? HASH_VERSION + 2 : HASH_VERSION;
-  const obj = { ...payload, version } as const;
+  const obj = {
+    ...payload,
+    version,
+    ...(payload.model === MODEL &&
+      payload.textJa.startsWith('次は') && {
+        nextIntroCheck: 1,
+      }),
+  } as const;
   const hashPayload = JSON.stringify(obj, Object.keys(obj).sort());
   return sha256Hex(hashPayload);
 };

@@ -1,4 +1,6 @@
 import { CallableError } from '../lib/callable';
+import { sha256Hex } from '../lib/crypto';
+import { computeAudioId } from '../lib/ttsCacheId';
 import { computeId, parseTtsText } from './tts';
 
 describe('parseTtsText', () => {
@@ -56,6 +58,31 @@ describe('computeId', () => {
     textEn: 'The next station is Osaki.',
     textJa: '次は、オオサキです',
   };
+
+  it.each([
+    [base.model, base.textJa, true],
+    [base.model, 'まもなくオオサキです', false],
+    ['google-cloud-tts', base.textJa, false],
+  ] as const)(
+    'scopes the cache change to unchecked next-stop recordings (%s, %s)',
+    async (model, textJa, changed) => {
+      const input: typeof base = { ...base, model, textJa };
+      const previousId = async (payload: typeof input) => {
+        const old = { ...payload, version: payload.textJa ? 25 : 23 };
+        return sha256Hex(JSON.stringify(old, Object.keys(old).sort()));
+      };
+      expect((await computeId(input)) !== (await previousId(input))).toBe(
+        changed
+      );
+      expect(
+        (await computeAudioId(input, 'ja')) !==
+          (await previousId({ ...input, enVoiceName: '', textEn: '' }))
+      ).toBe(changed);
+      expect(await computeAudioId(input, 'en')).toBe(
+        await previousId({ ...input, jaVoiceName: '', textJa: '' })
+      );
+    }
+  );
 
   it('is stable for identical input', async () => {
     expect(await computeId(base)).toBe(await computeId(base));
