@@ -1,4 +1,4 @@
-import { hasSpokenTag } from './checkedAnnouncement';
+import { hasAddedNextIntro, hasSpokenTag } from './checkedAnnouncement';
 
 it.each([
   ['次はマエバシです。', '通勤電車の次は前橋です。', true],
@@ -12,3 +12,18 @@ it.each([
     expect(hasSpokenTag(String(script), String(transcript))).toBe(expected);
   }
 );
+
+it.each([
+  ['次はテンノウダイです。', '次は次は天皇大です', true],
+  ['次はテラハラです。', '次は、つぎは寺原です', true],
+  ['次は東京、東京です。', '次は東京、東京です', false],
+  [
+    '次は東京です。東京の次は上野です。',
+    '次は東京です。東京の次は上野です',
+    false,
+  ],
+  ['次は次はぎです。', '次は次はぎです', false],
+  ['まもなく東京です。', 'まもなく東京です', false],
+])('compares the opening of %s to %s', (script, transcript, expected) => {
+  expect(hasAddedNextIntro(String(script), String(transcript))).toBe(expected);
+});
