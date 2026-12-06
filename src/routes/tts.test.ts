@@ -61,6 +61,8 @@ describe('computeId', () => {
 
   it.each([
     [base.model, base.textJa, true],
+    [base.model, 'つぎはテンノウダイです', true],
+    [base.model, '「ツギハ、テラハラです」', true],
     [base.model, 'まもなくオオサキです', false],
     ['google-cloud-tts', base.textJa, false],
   ] as const)(

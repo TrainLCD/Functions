@@ -1,5 +1,6 @@
 import type { TtsLanguage } from '../utils/ttsVoice';
 import { sha256Hex } from './crypto';
+import { countNextIntros } from './elevenlabs/checkedAnnouncement';
 import { MODEL } from './elevenlabs/tts';
 
 const HASH_VERSION = 23;
@@ -24,7 +25,7 @@ export const computeId = async (payload: {
     ...payload,
     version,
     ...(payload.model === MODEL &&
-      payload.textJa.startsWith('次は') && {
+      countNextIntros(payload.textJa) > 0 && {
         nextIntroCheck: 1,
       }),
   } as const;

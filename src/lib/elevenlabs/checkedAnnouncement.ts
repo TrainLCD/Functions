@@ -19,7 +19,7 @@ export const hasSpokenTag = (script: string, transcript: string): boolean => {
   return !!prefix && !normalize(script).startsWith(prefix);
 };
 
-const introCount = (text: string) => {
+export const countNextIntros = (text: string) => {
   const prefix = normalize(text)
     .replace(/つぎは/g, '次は')
     .match(/^(?:次は)+/u);
@@ -31,8 +31,8 @@ export const hasAddedNextIntro = (
   script: string,
   transcript: string
 ): boolean => {
-  const expected = introCount(script);
-  return expected > 0 && introCount(transcript) > expected;
+  const expected = countNextIntros(script);
+  return expected > 0 && countNextIntros(transcript) > expected;
 };
 
 export const synthesizeCheckedAnnouncement = async (
