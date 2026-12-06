@@ -156,6 +156,7 @@ it('changes the cache ID by English dictionary version only for requests contain
 it.each([
   ['通勤電車の次は前場所です', false, 'repeated the delivery instruction'],
   ['つうきんでんしゃの次は前橋です', true, 'repeated the delivery instruction'],
+  ['次は前橋です。次は前橋です。', true, 'repeated the next-stop introduction'],
   ['次は次は前橋です', false, 'repeated the next-stop introduction'],
   ['次は次は前橋です', true, 'repeated the next-stop introduction'],
 ] as const)(

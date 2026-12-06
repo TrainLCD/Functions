@@ -19,10 +19,19 @@ export const hasSpokenTag = (script: string, transcript: string): boolean => {
   return !!prefix && !normalize(script).startsWith(prefix);
 };
 
+const normalizeNextIntro = (text: string) =>
+  normalize(text).replace(/つぎは/g, '次は');
+
+const countOpeningSentences = (text: string): number => {
+  const opening = text.match(/^次は.+?です/u)?.[0];
+  if (!opening) return 0;
+  let count = 1;
+  while (text.startsWith(opening, count * opening.length)) count++;
+  return count;
+};
+
 export const countNextIntros = (text: string) => {
-  const prefix = normalize(text)
-    .replace(/つぎは/g, '次は')
-    .match(/^(?:次は)+/u);
+  const prefix = normalizeNextIntro(text).match(/^(?:次は)+/u);
   return (prefix?.[0].length ?? 0) / '次は'.length;
 };
 
@@ -32,7 +41,12 @@ export const hasAddedNextIntro = (
   transcript: string
 ): boolean => {
   const expected = countNextIntros(script);
-  return expected > 0 && countNextIntros(transcript) > expected;
+  if (!expected) return false;
+  if (countNextIntros(transcript) > expected) return true;
+  const spoken = countOpeningSentences(normalizeNextIntro(transcript));
+  return (
+    spoken > 1 && spoken > countOpeningSentences(normalizeNextIntro(script))
+  );
 };
 
 export const synthesizeCheckedAnnouncement = async (

@@ -70,7 +70,11 @@ describe('computeId', () => {
     async (model, textJa, changed) => {
       const input: typeof base = { ...base, model, textJa };
       const previousId = async (payload: typeof input) => {
-        const old = { ...payload, version: payload.textJa ? 25 : 23 };
+        const old = {
+          ...payload,
+          version: payload.textJa ? 25 : 23,
+          ...(changed && payload.textJa && { nextIntroCheck: 1 }),
+        };
         return sha256Hex(JSON.stringify(old, Object.keys(old).sort()));
       };
       expect((await computeId(input)) !== (await previousId(input))).toBe(

@@ -26,7 +26,7 @@ export const computeId = async (payload: {
     version,
     ...(payload.model === MODEL &&
       countNextIntros(payload.textJa) > 0 && {
-        nextIntroCheck: 1,
+        nextIntroCheck: 2,
       }),
   } as const;
   const hashPayload = JSON.stringify(obj, Object.keys(obj).sort());
