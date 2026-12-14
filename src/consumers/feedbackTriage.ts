@@ -14,6 +14,7 @@ import type {
 import type { DiscordEmbed } from '../models/common';
 import type { Report } from '../models/feedback';
 import type { Env, FeedbackQueueMessage } from '../types';
+import { splitFeedbackSettings } from './feedbackSettings';
 import {
   judgeFeedback,
   SPAM_REVIEW_THRESHOLD,
@@ -1344,6 +1345,7 @@ async function notifyDiscord(
   env: Env,
   params: {
     report: Report;
+    experimentalSettings?: string;
     aiReport: AIReport;
     shouldTagTriage: boolean;
     categoryLabel?: string;
@@ -1456,6 +1458,13 @@ async function notifyDiscord(
           },
         ];
 
+    if (params.experimentalSettings) {
+      embeds[0]?.fields?.push({
+        name: '試験的機能',
+        value: params.experimentalSettings,
+      });
+    }
+
     const stacktraceTooLong = (stacktrace?.split('\n').length ?? 0) > 10;
     const content =
       reportType === 'feedback'
@@ -1527,7 +1536,14 @@ export const processFeedbackMessage = async (
   env: Env
 ): Promise<void> => {
   if (!data?.report) return;
-  const { report } = data;
+  const { experimentalSettings, description: userDescription } =
+    data.report.reportType === 'feedback'
+      ? splitFeedbackSettings(data.report.description)
+      : {
+          description: data.report.description,
+          experimentalSettings: undefined,
+        };
+  const report = { ...data.report, description: userDescription };
 
   const {
     id,
@@ -1655,7 +1671,7 @@ ${stacktrace}
 ${'```'}
 
 ## Sentry Event ID
-${sentryEventId}
+${sentryEventId}${experimentalSettings ? `\n\n## 試験的機能\n${experimentalSettings.split('\n').join('  \n')}` : ''}
 
 ## レポーターUID
 ${reporterUid}
@@ -1812,6 +1828,7 @@ ${reporterUid}
   const notified =
     marker?.notified ||
     (await notifyDiscord(env, {
+      experimentalSettings,
       report,
       aiReport,
       shouldTagTriage,
