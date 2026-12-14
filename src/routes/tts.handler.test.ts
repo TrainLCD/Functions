@@ -153,16 +153,20 @@ it('changes the cache ID by English dictionary version only for requests contain
   await expect(request('Mine')).rejects.toThrow('must be configured together');
 });
 
-it.each([false, true])(
-  'checks regenerated Japanese audio before delivery (second leak: %s)',
-  async (secondLeak) => {
+it.each([
+  ['通勤電車の次は前場所です', false, 'repeated the delivery instruction'],
+  ['つうきんでんしゃの次は前橋です', true, 'repeated the delivery instruction'],
+  ['次は前橋です。次は前橋です。', true, 'repeated the next-stop introduction'],
+  ['次は次は前橋です', false, 'repeated the next-stop introduction'],
+  ['次は次は前橋です', true, 'repeated the next-stop introduction'],
+] as const)(
+  'checks regenerated Japanese audio before delivery (%s, second leak: %s)',
+  async (leaked, secondLeak, reason) => {
     const run = jest
       .fn()
-      .mockResolvedValueOnce({ text: '通勤電車の次は前場所です' })
+      .mockResolvedValueOnce({ text: leaked })
       .mockResolvedValueOnce({
-        text: secondLeak
-          ? 'つうきんでんしゃの次は前橋です'
-          : '次は、前場所です。',
+        text: secondLeak ? leaked : '次は、前場所です。',
       });
     const synth = jest.mocked(synthesizeSpeech);
     synth
@@ -185,9 +189,7 @@ it.each([false, true])(
       waitUntil: jest.fn(),
     } as unknown as ExecutionContext);
     if (secondLeak) {
-      await expect(response).rejects.toThrow(
-        'repeated the delivery instruction'
-      );
+      await expect(response).rejects.toThrow(reason);
       expect(writeTtsCache).not.toHaveBeenCalled();
     } else {
       expect(await (await response).json()).toMatchObject({
@@ -409,3 +411,42 @@ it.each(['elevenlabs', 'google'] as const)(
     }
   }
 );
+
+it('uses the theme voice for synthesis and cache metadata even for single-language announcements', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 86400000);
+  try {
+    const env = {
+      ELEVENLABS_API_KEY: 'test',
+      TTS_JA_VOICE_ID: 'default',
+      AI: { run: jest.fn().mockResolvedValue({ text: '次は東京です' }) },
+      TTS_KV: {
+        get: async (key: string) =>
+          key === 'config:tts' ? { provider: 'elevenlabs' } : null,
+      },
+    } as unknown as Env;
+    for (const [text, language, voiceName] of [
+      [{ textJa: '次は東京です' }, 'ja', 'default'],
+      [{ textEn: 'Next stop Tokyo' }, 'en', 'jv41DhCf464zw0TI7I1w'],
+    ] as const) {
+      await handleTts(
+        new Request('https://example.com/tts', {
+          method: 'POST',
+          body: JSON.stringify({ data: { theme: 'JR_315', ...text } }),
+        }),
+        env,
+        { waitUntil: jest.fn() } as unknown as ExecutionContext
+      );
+      expect(synthesizeSpeech).toHaveBeenLastCalledWith(
+        expect.objectContaining({ languageCode: language, voiceName })
+      );
+      expect(writeTtsCache).toHaveBeenLastCalledWith(
+        expect.objectContaining(
+          language === 'ja' ? { voiceJa: voiceName } : { voiceEn: voiceName }
+        ),
+        env
+      );
+    }
+  } finally {
+    jest.restoreAllMocks();
+  }
+});

@@ -19,6 +19,36 @@ export const hasSpokenTag = (script: string, transcript: string): boolean => {
   return !!prefix && !normalize(script).startsWith(prefix);
 };
 
+const normalizeNextIntro = (text: string) =>
+  normalize(text).replace(/つぎは/g, '次は');
+
+const countOpeningSentences = (text: string): number => {
+  const opening = text.match(/^次は.+?です/u)?.[0];
+  if (!opening) return 0;
+  let count = 1;
+  while (text.startsWith(opening, count * opening.length)) count++;
+  return count;
+};
+
+export const countNextIntros = (text: string) => {
+  const prefix = normalizeNextIntro(text).match(/^(?:次は)+/u);
+  return (prefix?.[0].length ?? 0) / '次は'.length;
+};
+
+// Only compare the opening phrase. Later stops and repeated station names are intentional.
+export const hasAddedNextIntro = (
+  script: string,
+  transcript: string
+): boolean => {
+  const expected = countNextIntros(script);
+  if (!expected) return false;
+  if (countNextIntros(transcript) > expected) return true;
+  const spoken = countOpeningSentences(normalizeNextIntro(transcript));
+  return (
+    spoken > 1 && spoken > countOpeningSentences(normalizeNextIntro(script))
+  );
+};
+
 export const synthesizeCheckedAnnouncement = async (
   params: Parameters<typeof synthesizeSpeech>[0],
   ai: Ai
@@ -31,7 +61,12 @@ export const synthesizeCheckedAnnouncement = async (
       task: 'transcribe',
     });
     if (!result.text?.trim()) throw new Error('Empty Japanese TTS transcript');
-    if (!hasSpokenTag(params.text, result.text)) return audio;
+    if (hasSpokenTag(params.text, result.text)) {
+      if (attempt === 1)
+        throw new Error('Japanese TTS repeated the delivery instruction');
+      continue;
+    }
+    if (!hasAddedNextIntro(params.text, result.text)) return audio;
   }
-  throw new Error('Japanese TTS repeated the delivery instruction');
+  throw new Error('Japanese TTS repeated the next-stop introduction');
 };

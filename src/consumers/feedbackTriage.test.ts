@@ -842,6 +842,41 @@ describe('processFeedbackMessage（再試行時の冪等化）', () => {
   const discordCalls = (fetchMock: jest.Mock) =>
     fetchMock.mock.calls.filter((c) => String(c[0]) === CS_WEBHOOK);
 
+  it('試験的機能を内部 Issue と Discord のメタデータに載せる', async () => {
+    const msg = makeMessage();
+    const settings =
+      'タッチ不可モード: OFF\n列車種別・バス系統の違いを検知: ON\nリモートTTSの強制切替: auto';
+    msg.report.description = `駅名が違う\n\n試験的機能\n${settings}`;
+    msg.report.sentryEventId = 'event-1';
+    const { env } = createEnv();
+    const fetchMock = jest.fn(async (input: unknown, _init?: RequestInit) =>
+      String(input) === ISSUES_API
+        ? Response.json(
+            { number: 42, html_url: 'https://example.com/issues/42' },
+            { status: 201 }
+          )
+        : new Response(null, { status: 204 })
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await processFeedbackMessage(msg, env);
+
+    const issue = JSON.parse(githubCalls(fetchMock)[0][1].body);
+    expect(issue.body).toContain('```\n駅名が違う\n```');
+    expect(issue.body).toContain(
+      '## Sentry Event ID\nevent-1\n\n## 試験的機能'
+    );
+    const discord = JSON.parse(discordCalls(fetchMock)[0][1].body);
+    expect(discord.content).toContain('```駅名が違う```');
+    expect(discord.embeds[0].fields).toContainEqual({
+      name: '試験的機能',
+      value: settings,
+    });
+    expect(JSON.stringify(env.AI.run.mock.calls)).not.toContain(
+      'タッチ不可モード'
+    );
+  });
+
   it('起票直後と通知後のマーカー保存を 1 秒以上空ける（KV の同一キー制限）', async () => {
     const msg = makeMessage();
     const { env } = createEnv();
