@@ -26,7 +26,7 @@ Jest runs through `ts-jest` in a Node environment. Name tests `*.test.ts` beside
 
 ## Commit & Pull Request Guidelines
 
-This repository uses git-flow: `dev` is the development branch and `master` the release branch. Branch from `dev` as `feature/<topic>`, `fix/<topic>`, or `release/<version>`; reserve `master` for releases. Use concise, imperative commit summaries, often in Japanese. Pull requests must assign `@TinyKitten`, target the appropriate git-flow branch, explain the motivation and behavior, link issues, list verification commands, and call out binding, secret, queue, KV, R2, or Cron changes. Include request/response examples for API changes.
+This repository uses git-flow: `dev` is the development branch and `master` the release branch. Branch from `dev` as `feature/<topic>`, `fix/<topic>`, or `release/<version>`; reserve `master` for releases. Use concise, imperative commit summaries, often in Japanese. Pull requests must target the appropriate git-flow branch, explain the motivation and behavior, link issues, list verification commands, and call out binding, secret, queue, KV, R2, or Cron changes. Include request/response examples for API changes.
 
 ## Security & Configuration
 
@@ -63,12 +63,12 @@ Use this as a starting point, not an exhaustive dependency map; re-check the cur
 
 - Every PR must include a real Issue reference in its related-issue section, including documentation, dependency, release, synchronization, and automated PRs.
 - Before publishing a PR branch, search existing open and closed Issues by the problem, purpose, and affected component. Read candidate Issues and verify their identity and scope. Reuse an Issue for the same work, including an appropriate Issue in another repository; do not create a duplicate simply because it is closed or belongs elsewhere.
-- Only when no matching Issue exists, create one with the purpose, scope, and acceptance criteria before publishing the branch or PR. Issue creation is part of an authorized PR request and needs no additional confirmation. Assign it to `TinyKitten` unless the user explicitly names another assignee or requests no assignee. Failed or incomplete searches, reads, or creation are not evidence that no Issue exists: stop publication and report the failure.
+- Only when no matching Issue exists, create one with the purpose, scope, and acceptance criteria before publishing the branch or PR. Issue creation is part of an authorized PR request and needs no additional confirmation. Failed or incomplete searches, reads, or creation are not evidence that no Issue exists: stop publication and report the failure.
 - For work this PR completes, use `Closes #123`; for partial work or a reference that must remain open, use `Refs #123`. Across repositories, use `Closes TrainLCD/Repository#123` or `Refs TrainLCD/Repository#123`. Do not automatically turn bare numbers into closing references.
 - Closing keywords in a PR body do not automatically close Issues when the base is not the default branch. After such a merge, manually close only Issues explicitly named by `Closes` whose acceptance criteria are satisfied. Never close `Refs` references through this procedure, even if their criteria are met; leave partial and unfinished work open.
 - Empty references, “none”, and references appearing only in template comments are not allowed. Release and synchronization PRs may reuse the Issues for their included changes without closing unfinished work. Automated feedback PRs may reuse their verified source or stub Issue; do not copy private feedback into a public Issue or PR.
 - Apply the same rules when updating an existing PR: add missing references, preserve valid references and explanations, and deduplicate by repository and Issue number. Re-read the published PR body to verify the references after creation or updates.
-- Follow `.github/pull_request_template.md`. Keep future PR-creation skills, scripts, and workflows consistent with these requirements. Preserve the existing PR assignee and git-flow rules above.
+- Follow `.github/pull_request_template.md`. Keep future PR-creation skills, scripts, and workflows consistent with these requirements. Preserve the git-flow rules above.
 
 ## PR 提出前のローカルレビュー
 
