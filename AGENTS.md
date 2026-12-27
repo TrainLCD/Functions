@@ -28,6 +28,11 @@ Jest runs through `ts-jest` in a Node environment. Name tests `*.test.ts` beside
 
 This repository uses git-flow: `dev` is the development branch and `master` the release branch. Branch from `dev` as `feature/<topic>`, `fix/<topic>`, or `release/<version>`; reserve `master` for releases. Use concise, imperative commit summaries, often in Japanese. Pull requests must target the appropriate git-flow branch, explain the motivation and behavior, link issues, list verification commands, and call out binding, secret, queue, KV, R2, or Cron changes. Include request/response examples for API changes.
 
+<!-- startsida:begin -->
+<!-- startsida:sha256 276dafb0310dc858d67c590b7fd243346d943d00acfe9a8a88e4ffb42944a911 -->
+Issue や PR の Assignee は、利用者や対象リポジトリから別の指定がない限り、`@TinyKitten` とします。
+<!-- startsida:end -->
+
 ## Security & Configuration
 
 Never commit `.dev.vars`, `.secrets.env`, API keys, tokens, or service-account JSON. Start from `.secrets.env.example`, use Wrangler secrets for deployed environments, and review both development and production sections of `wrangler.jsonc` when changing bindings.
