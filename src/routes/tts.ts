@@ -10,7 +10,6 @@ import {
   parseCallableData,
 } from '../lib/callable';
 import { bytesToBase64 } from '../lib/crypto';
-import { synthesizeCheckedAnnouncement } from '../lib/elevenlabs/checkedAnnouncement';
 import { resolveThemeVoices } from '../lib/elevenlabs/themeVoices';
 import {
   MODEL,
@@ -174,18 +173,15 @@ const selectProvider = (
     voices,
     responseFormat: opts.responseFormat,
     dictionary,
-    synthesize: (languageCode: TtsLanguage, text: string) => {
-      const params = {
+    synthesize: (languageCode: TtsLanguage, text: string) =>
+      synthesizeSpeech({
         apiKey,
         languageCode,
         voiceName: voices[languageCode],
+        dictionary: languageCode === 'en' ? dictionary : undefined,
         text,
         opts,
-      };
-      return languageCode === 'ja'
-        ? synthesizeCheckedAnnouncement(params, env.AI)
-        : synthesizeSpeech({ ...params, dictionary });
-    },
+      }),
   };
 };
 
