@@ -1,9 +1,15 @@
 import type { TtsLanguage } from '../utils/ttsVoice';
 import { sha256Hex } from './crypto';
-import { countNextIntros } from './elevenlabs/checkedAnnouncement';
 import { MODEL } from './elevenlabs/tts';
 
 const HASH_VERSION = 23;
+
+// 旧検査で使っていた「次は」の表記ゆれとキーを維持し、保存済み音声を再利用する。
+const startsWithNextStop = (text: string) =>
+  /^(?:次|[つツ][ぎギ])[はハ]/u.test(
+    text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu, '')
+  );
+
 // JSON.stringify の第2引数に配列を渡すと「その名前のキーだけ」を全階層で
 // 直列化する。ネストしたオプションは名前がリストに無いと丸ごと落ちるため、
 // キャッシュキーへ含めたい値はすべてトップレベルへ平坦化して渡すこと。
@@ -19,13 +25,13 @@ export const computeId = async (payload: {
   textEn: string;
   textJa: string;
 }): Promise<string> => {
-  // 冒頭の車掌タグ混入を検査していない旧音声を再利用しない。
+  // 応答 ID と言語別キャッシュの互換性のため、従来の世代を維持する。
   const version = payload.textJa ? HASH_VERSION + 2 : HASH_VERSION;
   const obj = {
     ...payload,
     version,
     ...(payload.model === MODEL &&
-      countNextIntros(payload.textJa) > 0 && {
+      startsWithNextStop(payload.textJa) && {
         nextIntroCheck: 2,
       }),
   } as const;

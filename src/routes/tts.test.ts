@@ -63,27 +63,26 @@ describe('computeId', () => {
     [base.model, base.textJa, true],
     [base.model, 'つぎはテンノウダイです', true],
     [base.model, '「ツギハ、テラハラです」', true],
+    [base.model, '「ﾂｷﾞ ﾊ、オオサキです」', true],
+    [base.model, '次ハ、オオサキです', true],
     [base.model, 'まもなくオオサキです', false],
     ['google-cloud-tts', base.textJa, false],
   ] as const)(
-    'scopes the cache change to unchecked next-stop recordings (%s, %s)',
-    async (model, textJa, changed) => {
+    'preserves existing response and language cache IDs (%s, %s)',
+    async (model, textJa, nextStop) => {
       const input: typeof base = { ...base, model, textJa };
       const previousId = async (payload: typeof input) => {
         const old = {
           ...payload,
           version: payload.textJa ? 25 : 23,
-          ...(changed && payload.textJa && { nextIntroCheck: 1 }),
+          ...(nextStop && payload.textJa && { nextIntroCheck: 2 }),
         };
         return sha256Hex(JSON.stringify(old, Object.keys(old).sort()));
       };
-      expect((await computeId(input)) !== (await previousId(input))).toBe(
-        changed
+      expect(await computeId(input)).toBe(await previousId(input));
+      expect(await computeAudioId(input, 'ja')).toBe(
+        await previousId({ ...input, enVoiceName: '', textEn: '' })
       );
-      expect(
-        (await computeAudioId(input, 'ja')) !==
-          (await previousId({ ...input, enVoiceName: '', textEn: '' }))
-      ).toBe(changed);
       expect(await computeAudioId(input, 'en')).toBe(
         await previousId({ ...input, jaVoiceName: '', textJa: '' })
       );

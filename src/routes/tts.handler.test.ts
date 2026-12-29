@@ -117,7 +117,6 @@ it('changes the cache ID by English dictionary version only for requests contain
   const env = {
     ELEVENLABS_API_KEY: 'test',
     TTS_JA_VOICE_ID: 'ja',
-    AI: { run: jest.fn().mockResolvedValue({ text: '次は' }) },
     TTS_EN_DICTIONARY_ID: 'stations',
     TTS_EN_DICTIONARY_VERSION_ID: 'v1',
     TTS_KV: {
@@ -141,6 +140,9 @@ it('changes the cache ID by English dictionary version only for requests contain
   env.TTS_EN_DICTIONARY_VERSION_ID = 'v2';
   expect(await request('')).toBe(ja);
   expect(await request('Mine')).not.toBe(both);
+  for (const [params] of jest.mocked(synthesizeSpeech).mock.calls) {
+    if (params.languageCode === 'ja') expect(params.dictionary).toBeUndefined();
+  }
   const englishDictionaries = jest
     .mocked(synthesizeSpeech)
     .mock.calls.filter(([params]) => params.languageCode === 'en')
@@ -153,60 +155,40 @@ it('changes the cache ID by English dictionary version only for requests contain
   await expect(request('Mine')).rejects.toThrow('must be configured together');
 });
 
-it.each([
-  ['通勤電車の次は前場所です', false, 'repeated the delivery instruction'],
-  ['つうきんでんしゃの次は前橋です', true, 'repeated the delivery instruction'],
-  ['次は前橋です。次は前橋です。', true, 'repeated the next-stop introduction'],
-  ['次は次は前橋です', false, 'repeated the next-stop introduction'],
-  ['次は次は前橋です', true, 'repeated the next-stop introduction'],
-] as const)(
-  'checks regenerated Japanese audio before delivery (%s, second leak: %s)',
-  async (leaked, secondLeak, reason) => {
-    const run = jest
-      .fn()
-      .mockResolvedValueOnce({ text: leaked })
-      .mockResolvedValueOnce({
-        text: secondLeak ? leaked : '次は、前場所です。',
-      });
-    const synth = jest.mocked(synthesizeSpeech);
-    synth
-      .mockResolvedValueOnce({ audioContent: 'AAAA', mimeType: 'audio/mpeg' })
-      .mockResolvedValueOnce({ audioContent: 'BBBB', mimeType: 'audio/mpeg' });
-    const req = new Request('https://example.com/tts', {
+it('returns and caches the first Japanese synthesis without transcription', async () => {
+  const run = jest.fn().mockResolvedValue({ text: '次は次は前橋です' });
+  const env = {
+    AI: { run },
+    TTS_KV: {
+      get: async (key: string) =>
+        key === 'config:tts' ? { provider: 'elevenlabs' } : null,
+    },
+    ELEVENLABS_API_KEY: 'test',
+    TTS_JA_VOICE_ID: 'ja',
+  } as unknown as Env;
+  const textJa = '次はマエバシです。';
+  jest.mocked(synthesizeSpeech).mockResolvedValueOnce({
+    audioContent: 'AAAA',
+    mimeType: 'audio/mpeg',
+  });
+  const response = await handleTts(
+    new Request('https://example.com/tts', {
       method: 'POST',
-      body: JSON.stringify({ data: { textJa: '次はマエバシです。' } }),
-    });
-    const env = {
-      AI: { run },
-      TTS_KV: {
-        get: async (key: string) =>
-          key === 'config:tts' ? { provider: 'elevenlabs' } : null,
-      },
-      ELEVENLABS_API_KEY: 'test',
-      TTS_JA_VOICE_ID: 'ja',
-    } as unknown as Env;
-    const response = handleTts(req, env, {
-      waitUntil: jest.fn(),
-    } as unknown as ExecutionContext);
-    if (secondLeak) {
-      await expect(response).rejects.toThrow(reason);
-      expect(writeTtsCache).not.toHaveBeenCalled();
-    } else {
-      expect(await (await response).json()).toMatchObject({
-        result: { jaAudioContent: 'BBBB' },
-      });
-      expect(writeTtsCache).toHaveBeenCalledWith(
-        expect.objectContaining({ jaAudioContent: 'BBBB' }),
-        env
-      );
-    }
-    expect(run.mock.calls.map(([, input]) => input.audio)).toEqual([
-      'AAAA',
-      'BBBB',
-    ]);
-    expect(synth).toHaveBeenCalledTimes(2);
-  }
-);
+      body: JSON.stringify({ data: { textJa } }),
+    }),
+    env,
+    { waitUntil: jest.fn() } as unknown as ExecutionContext
+  );
+  expect(synthesizeSpeech).toHaveBeenCalledTimes(1);
+  expect(run).not.toHaveBeenCalled();
+  const audio = { jaAudioContent: 'AAAA', jaAudioMimeType: 'audio/mpeg' };
+  expect(await response.json()).toMatchObject({ result: audio });
+  expect(writeTtsCache).toHaveBeenCalledTimes(1);
+  expect(writeTtsCache).toHaveBeenCalledWith(
+    expect.objectContaining({ ...audio, textJa }),
+    env
+  );
+});
 
 it('switches providers after config expiry and reuses only the selected provider cache', async () => {
   const clock = jest.spyOn(Date, 'now');
@@ -294,7 +276,6 @@ it('switches providers after config expiry and reuses only the selected provider
       ELEVENLABS_API_KEY: 'test',
       TTS_JA_VOICE_ID: 'ja',
       TTS_EN_DICTIONARY_ID: '',
-      AI: { run: async () => ({ text: '次は' }) },
     });
     expect((await request()).id).not.toBe(google.id);
     expect(synthesizeSpeech).toHaveBeenCalledTimes(2);
@@ -329,7 +310,6 @@ it.each(['elevenlabs', 'google'] as const)(
       TTS_JA_VOICE_ID: 'ja',
       TTS_EN_DICTIONARY_ID: 'dict',
       TTS_EN_DICTIONARY_VERSION_ID: 'v1',
-      AI: { run: jest.fn().mockResolvedValue({ text: '次は' }) },
       TTS_KV: {
         get: async (key: string) =>
           key === 'config:tts'
@@ -381,24 +361,18 @@ it.each(['elevenlabs', 'google'] as const)(
       expect(synth).toHaveBeenCalledTimes(2);
       env.TTS_EN_DICTIONARY_VERSION_ID = 'v2';
       await request('次は', 'Mine');
-      if (provider === 'google') {
-        expect(synth).toHaveBeenCalledTimes(2);
-        jest
-          .mocked(synthesizeGoogleSpeech)
-          .mockImplementation(async ({ text }) => {
-            if (text === '到着') throw new Error('synthesis failed');
-            return { audioContent: 'AQ==', mimeType: 'audio/mpeg' };
-          });
-      } else {
-        expect(synth).toHaveBeenCalledTimes(3);
-        env.AI.run.mockRejectedValueOnce(new Error('transcription failed'));
-      }
+      expect(synth).toHaveBeenCalledTimes(provider === 'google' ? 2 : 3);
+      synth.mockImplementation(async ({ text }) => {
+        if (text === '到着') throw new Error('synthesis failed');
+        return { audioContent: 'AQ==', mimeType: 'audio/mpeg' };
+      });
       await expect(request('到着', 'Arriving')).rejects.toThrow(
-        provider === 'google' ? 'synthesis failed' : 'transcription failed'
+        'synthesis failed'
       );
-      jest
-        .mocked(synthesizeGoogleSpeech)
-        .mockResolvedValue({ audioContent: 'AQ==', mimeType: 'audio/mpeg' });
+      expect(synth.mock.calls.filter(([p]) => p.text === '到着')).toHaveLength(
+        1
+      );
+      synth.mockResolvedValue({ audioContent: 'AQ==', mimeType: 'audio/mpeg' });
       await request('到着', 'Arriving');
       expect(
         synth.mock.calls.filter(([p]) => p.text === 'Arriving')
@@ -418,7 +392,6 @@ it('uses the theme voice for synthesis and cache metadata even for single-langua
     const env = {
       ELEVENLABS_API_KEY: 'test',
       TTS_JA_VOICE_ID: 'default',
-      AI: { run: jest.fn().mockResolvedValue({ text: '次は東京です' }) },
       TTS_KV: {
         get: async (key: string) =>
           key === 'config:tts' ? { provider: 'elevenlabs' } : null,
