@@ -5,15 +5,16 @@ afterEach(() => {
 });
 
 it.each([
-  ['ja', '次はマエバシです。', '[通勤電車の車掌の声] 次はマエバシです。'],
+  ['ja', '次はマエバシです。', '[通勤電車の車掌の声]'],
+  ['ja', '通勤電車をご利用のお客様にお知らせします。', '[通勤電車の車掌の声]'],
   [
     'en',
     'The next station is Shinjuku. Please change here for the Yamanote Line.',
-    '[voice of a female commuter train conductor] The next station is Shinjuku. Please change here for the Yamanote Line.',
+    '[voice of a female commuter train conductor]',
   ],
 ] as const)(
-  'formats the %s announcement sent to ElevenLabs',
-  async (languageCode, text, expected) => {
+  'keeps the %s conductor tag in context and sends the script verbatim (%s)',
+  async (languageCode, text, tag) => {
     const fetchMock = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
@@ -24,9 +25,11 @@ it.each([
       text,
       opts: { responseFormat: 'mp3' },
     });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const init = fetchMock.mock.calls[0][1];
     expect(JSON.parse(String(init?.body))).toEqual({
-      text: expected,
+      text,
+      previous_text: tag,
       model_id: 'eleven_v4_turbo',
       language_code: languageCode,
     });

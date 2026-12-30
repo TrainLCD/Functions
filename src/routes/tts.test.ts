@@ -68,7 +68,7 @@ describe('computeId', () => {
     [base.model, 'まもなくオオサキです', false],
     ['google-cloud-tts', base.textJa, false],
   ] as const)(
-    'preserves existing response and language cache IDs (%s, %s)',
+    'isolates inline-tag recordings while preserving Google cache IDs (%s, %s)',
     async (model, textJa, nextStop) => {
       const input: typeof base = { ...base, model, textJa };
       const previousId = async (payload: typeof input) => {
@@ -79,11 +79,17 @@ describe('computeId', () => {
         };
         return sha256Hex(JSON.stringify(old, Object.keys(old).sort()));
       };
-      expect(await computeId(input)).toBe(await previousId(input));
-      expect(await computeAudioId(input, 'ja')).toBe(
+      const checkId = (current: string, previous: string) => {
+        if (model === 'google-cloud-tts') expect(current).toBe(previous);
+        else expect(current).not.toBe(previous);
+      };
+      checkId(await computeId(input), await previousId(input));
+      checkId(
+        await computeAudioId(input, 'ja'),
         await previousId({ ...input, enVoiceName: '', textEn: '' })
       );
-      expect(await computeAudioId(input, 'en')).toBe(
+      checkId(
+        await computeAudioId(input, 'en'),
         await previousId({ ...input, jaVoiceName: '', textJa: '' })
       );
     }

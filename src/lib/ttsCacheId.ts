@@ -1,14 +1,8 @@
 import type { TtsLanguage } from '../utils/ttsVoice';
 import { sha256Hex } from './crypto';
-import { MODEL } from './elevenlabs/tts';
+import { CONDUCTOR_VOICE_TAGS, MODEL } from './elevenlabs/tts';
 
 const HASH_VERSION = 23;
-
-// 旧検査で使っていた「次は」の表記ゆれとキーを維持し、保存済み音声を再利用する。
-const startsWithNextStop = (text: string) =>
-  /^(?:次|[つツ][ぎギ])[はハ]/u.test(
-    text.normalize('NFKC').replace(/[\p{P}\p{Z}\s]/gu, '')
-  );
 
 // JSON.stringify の第2引数に配列を渡すと「その名前のキーだけ」を全階層で
 // 直列化する。ネストしたオプションは名前がリストに無いと丸ごと落ちるため、
@@ -25,15 +19,16 @@ export const computeId = async (payload: {
   textEn: string;
   textJa: string;
 }): Promise<string> => {
-  // 応答 ID と言語別キャッシュの互換性のため、従来の世代を維持する。
+  // Google の既存 ID を維持する。
   const version = payload.textJa ? HASH_VERSION + 2 : HASH_VERSION;
   const obj = {
     ...payload,
     version,
-    ...(payload.model === MODEL &&
-      startsWithNextStop(payload.textJa) && {
-        nextIntroCheck: 2,
-      }),
+    // 要求した言語の前文だけを含め、本文に車掌タグを付けていた音声と区別する。
+    ...(payload.model === MODEL && {
+      previousTextJa: payload.textJa ? CONDUCTOR_VOICE_TAGS.ja : undefined,
+      previousTextEn: payload.textEn ? CONDUCTOR_VOICE_TAGS.en : undefined,
+    }),
   } as const;
   const hashPayload = JSON.stringify(obj, Object.keys(obj).sort());
   return sha256Hex(hashPayload);
