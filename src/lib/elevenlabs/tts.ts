@@ -4,7 +4,7 @@ export const MODEL = 'eleven_v4_turbo';
 // 英語アナウンスは テーマ未指定時は Imogen（女性）を使う。
 export const ENGLISH_VOICE_ID = 'jv41DhCf464zw0TI7I1w';
 
-const conductorVoiceTag = {
+export const CONDUCTOR_VOICE_TAGS = {
   ja: '[通勤電車の車掌の声]',
   en: '[voice of a female commuter train conductor]',
 } as const;
@@ -45,7 +45,9 @@ export const synthesizeSpeech = async (params: {
     const stream = await client.textToSpeech.convert(
       voiceName,
       {
-        text: `${conductorVoiceTag[languageCode]} ${text}`,
+        // 本文の先頭に置くと車掌タグまで読み上げることがあるため、前文として渡す。
+        text,
+        previousText: CONDUCTOR_VOICE_TAGS[languageCode],
         modelId: MODEL,
         ...(params.dictionary && {
           pronunciationDictionaryLocators: [params.dictionary],

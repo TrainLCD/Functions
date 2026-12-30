@@ -3,6 +3,22 @@ import { computeAudioId, computeId } from '../../lib/ttsCacheId';
 import { DEFAULT_TTS_VOICE } from '../../utils/ttsVoice';
 import { migrationSettings, verifiedCopies } from './legacyTts';
 
+it('does not backfill ElevenLabs audio made with inline conductor tags', async () => {
+  // 8be1867 で以下の日英原稿を MP3・辞書なしで要求したときの応答 ID。
+  const id = 'e62416e8092daeec9919b4421591a699d51b5ea32723a375fcabe26a4cd62979';
+  const record = {
+    id,
+    model: 'eleven_v4_turbo',
+    textJa: '次はマエバシです。',
+    textEn: 'The next stop is Maebashi.',
+    voiceJa: 'ja',
+    voiceEn: 'jv41DhCf464zw0TI7I1w',
+    pathJa: `caches/tts/ja/${id}.mp3`,
+    pathEn: `caches/tts/en/${id}.mp3`,
+  };
+  expect(await verifiedCopies(record, { jaVoice: 'ja' })).toEqual([]);
+});
+
 it.each(['google-cloud-tts', MODEL])(
   'maps an old bilingual recording to the keys used by single-language requests for %s',
   async (model) => {
